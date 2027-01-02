@@ -54,7 +54,7 @@ export function SearchBox({
       <Input
         id={id}
         type="search"
-        className="ps-9"
+        className="border-border ps-9 shadow-sm hover:border-border-strong"
         // Repeats the label, which is read out and not shown.
         placeholder={label}
         value={text}
@@ -82,7 +82,7 @@ export function FilterField({
   readonly children: ReactNode;
 }): JSX.Element {
   return (
-    <div className="flex h-9 max-w-full min-w-0 items-center rounded-md border border-border-strong bg-surface transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-fg-muted has-focus-visible:border-accent has-focus-visible:ring-3 has-focus-visible:ring-accent/25 pointer-coarse:h-11 max-sm:min-w-40 max-sm:flex-1">
+    <div className="flex h-9 max-w-full min-w-0 items-center rounded-md border border-border bg-surface shadow-sm transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-border-strong has-focus-visible:border-accent has-focus-visible:ring-3 has-focus-visible:ring-accent/25 pointer-coarse:h-11 max-sm:min-w-40 max-sm:flex-1">
       <Label htmlFor={id} className="shrink-0 ps-3 font-normal text-fg-muted">
         {label}
       </Label>

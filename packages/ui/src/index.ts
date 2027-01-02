@@ -11,7 +11,7 @@ export {
   DialogTitle,
   DialogTrigger,
 } from './components/dialog.tsx';
-export { Checkbox, type CheckboxProps } from './components/checkbox.tsx';
+export { Checkbox, type CheckboxProps, Radio } from './components/checkbox.tsx';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.tsx';
 export {
   BulkActionBar,
@@ -42,7 +42,7 @@ export {
   TextField,
   type TextFieldProps,
 } from './components/form.tsx';
-export { Input, Label, Textarea } from './components/input.tsx';
+export { Input, Label, NativeSelect, Textarea } from './components/input.tsx';
 export {
   Badge,
   type BadgeProps,

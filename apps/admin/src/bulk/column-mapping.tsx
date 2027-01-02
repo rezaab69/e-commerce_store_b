@@ -15,6 +15,8 @@ import {
 import {
   Banner,
   Label,
+  NativeSelect,
+  Radio,
   Table,
   TableBody,
   TableCell,
@@ -48,9 +50,6 @@ export function mappingProblems(
     doubled: [...new Set(fields.filter((field, index) => fields.indexOf(field) !== index))],
   };
 }
-
-const SELECT =
-  'h-9 w-full rounded-md border border-border bg-surface px-2 text-sm focus-visible:outline-2 focus-visible:outline-accent';
 
 export interface ColumnMappingProps {
   readonly kind: MappedImportKind;
@@ -87,9 +86,8 @@ export function ColumnMapping({
       ) : null}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={sourceId}>{t('source')}</Label>
-        <select
+        <NativeSelect
           id={sourceId}
-          className={SELECT}
           value={source}
           onChange={(event) => {
             const next = IMPORT_SOURCES.find((name) => name === event.target.value);
@@ -102,7 +100,7 @@ export function ColumnMapping({
               {t(`sources.${name}`)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         {source === 'storebuilder' ? null : (
           <p className="text-sm text-fg-muted">
             {t(kind === 'product_import' ? 'productNotes' : 'customerNotes', { source })}
@@ -114,8 +112,7 @@ export function ColumnMapping({
           <legend className="text-sm font-medium">{t('amounts')}</legend>
           {(['currency', 'toman'] as const).map((unit) => (
             <label key={unit} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
+              <Radio
                 name={amountsId}
                 value={unit}
                 checked={origin.amountsIn === unit}
@@ -193,8 +190,7 @@ function MappedColumn({
         )}
       </TableCell>
       <TableCell className="align-top">
-        <select
-          className={SELECT}
+        <NativeSelect
           aria-label={t('readAsOf', { column: column.name })}
           value={column.field ?? ''}
           onChange={(event) => {
@@ -207,7 +203,7 @@ function MappedColumn({
               {t(`fields.${field}`)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </TableCell>
     </TableRow>
   );

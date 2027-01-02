@@ -54,7 +54,7 @@ function LegalPage(): JSX.Element {
                 <Link
                   to="/legal/$document"
                   params={{ document: slugOf(name) }}
-                  className="underline"
+                  className="text-link-inline"
                   activeProps={{ 'aria-current': 'page' }}
                 >
                   {t(`documents.${messageKeyOf(name)}`)}
@@ -62,7 +62,7 @@ function LegalPage(): JSX.Element {
               </li>
             ))}
             <li>
-              <Link to="/report-abuse" className="underline">
+              <Link to="/report-abuse" className="text-link-inline">
                 {t('report')}
               </Link>
             </li>

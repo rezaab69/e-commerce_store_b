@@ -16,7 +16,7 @@ interface OfStore {
   readonly store: MeStore;
 }
 
-const LINK = 'text-sm font-semibold underline underline-offset-2';
+const LINK = 'text-sm text-link';
 
 export function StoreNotice({ api, store }: OfStore): JSX.Element | null {
   switch (store.status) {

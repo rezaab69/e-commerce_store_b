@@ -30,11 +30,9 @@ export function AuthFrame({ children }: { readonly children: ReactNode }): JSX.E
 export function AuthCard({ title, description, children, footer }: AuthCardProps): JSX.Element {
   return (
     <div className="flex w-full max-w-md flex-col gap-6">
-      <section className="flex flex-col gap-6 rounded-lg border border-border bg-surface-raised p-6 shadow-md sm:p-8">
+      <section className="flex flex-col gap-6 surface-card p-6 shadow-md sm:p-8">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight md:text-2xl tracking-tight">
-            {title}
-          </h1>
+          <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
           {description === undefined ? null : <p className="text-fg-muted">{description}</p>}
         </div>
         {children}

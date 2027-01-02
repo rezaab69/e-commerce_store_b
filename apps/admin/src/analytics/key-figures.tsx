@@ -62,7 +62,7 @@ export function KeyFigures({ overview }: { readonly overview: Overview | undefin
         <div
           key={figure}
           // Five figures fill every row, as high as the highest: 1, 2 and 2; then 2 and 3; then all.
-          className="flex flex-col gap-1 rounded-lg border border-border bg-surface-raised p-4 shadow-sm first:col-span-2 md:col-span-2 md:first:col-span-3 md:nth-2:col-span-3 xl:col-span-1 xl:first:col-span-1 xl:nth-2:col-span-1"
+          className="flex flex-col gap-1 surface-card p-4 first:col-span-2 md:col-span-2 md:first:col-span-3 md:nth-2:col-span-3 xl:col-span-1 xl:first:col-span-1 xl:nth-2:col-span-1"
         >
           <dt className="text-sm text-fg-muted">{t(figure)}</dt>
           {overview === undefined ? (

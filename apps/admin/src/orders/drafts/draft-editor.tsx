@@ -269,7 +269,7 @@ function DraftState({
             <Link
               to="/stores/$storeId/orders/$orderId"
               params={{ storeId: store.id, orderId: order.id }}
-              className="underline"
+              className="text-link-inline"
             >
               {t('viewOrder')}
             </Link>

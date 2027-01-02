@@ -134,10 +134,7 @@ function Consent({
   }
   const { app, extensions, installed, missing, permissions, refusalUrl } = consent.data;
   return (
-    <section
-      aria-label={app.name}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-6"
-    >
+    <section aria-label={app.name} className="flex flex-col gap-4 surface-card p-4 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold break-words">{app.name}</h2>
         <p className="text-sm text-fg-muted">
@@ -150,7 +147,7 @@ function Consent({
                 target="_blank"
                 rel="noreferrer"
                 dir="ltr"
-                className="underline underline-offset-2"
+                className="text-link-inline"
               >
                 {new URL(app.websiteUrl).host}
               </a>

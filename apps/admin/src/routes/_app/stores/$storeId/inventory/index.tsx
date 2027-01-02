@@ -190,7 +190,7 @@ function Inventory(): JSX.Element {
         open={exporting}
         onOpenChange={setExporting}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {active.length > 1 ? (
           <LocationSelect
             value={locationId}
@@ -624,7 +624,7 @@ function HistoryDrawer({
         aria-describedby={undefined}
         className="start-auto end-0 w-96 border-e-0 border-s"
       >
-        <DrawerTitle className="pe-10 text-lg font-semibold">
+        <DrawerTitle className="pe-10 text-lg font-semibold tracking-tight">
           {level === null
             ? ''
             : t('historyTitle', {

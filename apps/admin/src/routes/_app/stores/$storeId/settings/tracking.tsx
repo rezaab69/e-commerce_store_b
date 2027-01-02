@@ -94,7 +94,7 @@ function TrackingPage(): JSX.Element {
                     <Link
                       to="/stores/$storeId/settings/policies"
                       params={{ storeId: store.id }}
-                      className="underline"
+                      className="text-link-inline"
                     >
                       {words}
                     </Link>

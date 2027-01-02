@@ -179,7 +179,7 @@ export function ThemeLibrary({
   return (
     <section
       aria-labelledby="theme-library"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 surface-card p-4 md:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="theme-library" className="text-base font-semibold">

@@ -30,7 +30,7 @@ export const Route = createFileRoute('/_app/stores/$storeId/settings/apps')({
   component: AppsPage,
 });
 
-const LINK = 'text-sm font-semibold underline underline-offset-2';
+const LINK = 'text-sm text-link';
 
 function AppsPage(): JSX.Element {
   const t = useTranslations('admin.apps');
@@ -160,7 +160,7 @@ function InstalledApp({
   const format = useStoreFormatters();
   const when = (value: string) => format.dateTime(new Date(value), 'short');
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
+    <li className="flex flex-col gap-3 surface-card p-4 md:p-6">
       <div className="flex flex-col gap-1 text-sm">
         <h2 className="font-medium break-words">
           {app.name}

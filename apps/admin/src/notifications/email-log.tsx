@@ -158,7 +158,7 @@ function EmailName({
         <Link
           to="/stores/$storeId/orders/$orderId"
           params={{ storeId: store.id, orderId }}
-          className="text-sm underline"
+          className="text-sm text-link"
         >
           {t('log.order')}
         </Link>

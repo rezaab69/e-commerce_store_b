@@ -72,7 +72,7 @@ function SignUpPage(): JSX.Element {
         <p>
           {t.rich('haveAccount', {
             link: (chunks) => (
-              <Link to="/sign-in" className="font-medium text-accent underline">
+              <Link to="/sign-in" className="text-link-inline">
                 {chunks}
               </Link>
             ),

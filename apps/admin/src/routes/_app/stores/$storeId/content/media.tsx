@@ -193,7 +193,7 @@ function MediaLibrary(): JSX.Element {
               <li key={item.id}>
                 <button
                   type="button"
-                  className="flex w-full flex-col gap-2 rounded-md border border-border p-2 text-start hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="flex w-full flex-col gap-2 surface-card p-2 text-start transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-border-strong hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   onClick={() => {
                     setOpen(item);
                   }}

@@ -28,7 +28,7 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-56 overflow-y-auto origin-(--radix-dropdown-menu-content-transform-origin) rounded-md border border-border bg-surface-raised p-1 text-fg shadow-md data-[state=open]:animate-pop',
+          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-56 overflow-y-auto origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-border bg-surface-raised p-1.5 text-fg shadow-md data-[state=open]:animate-pop',
           className,
         )}
         {...props}
@@ -38,7 +38,7 @@ export function DropdownMenuContent({
 }
 
 const ITEM_CLASSES =
-  'relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-muted';
+  'relative flex cursor-default items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-muted';
 
 export interface DropdownMenuItemProps extends ComponentProps<typeof MenuPrimitive.Item> {
   /** `danger` for what destroys something. */
@@ -93,7 +93,7 @@ export function DropdownMenuLabel({
   return (
     <MenuPrimitive.Label
       data-slot="dropdown-menu-label"
-      className={cn('px-2 py-1.5 text-xs font-medium text-fg-muted', className)}
+      className={cn('px-2.5 py-1.5 text-xs font-medium text-fg-muted', className)}
       {...props}
     />
   );
@@ -106,7 +106,7 @@ export function DropdownMenuSeparator({
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn('-mx-1 my-1 h-px bg-border', className)}
+      className={cn('-mx-1.5 my-1.5 h-px bg-border', className)}
       {...props}
     />
   );
@@ -141,7 +141,7 @@ export function DrawerContent({
       <DialogPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          'fixed inset-y-0 start-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-e border-border bg-canvas p-4 text-fg shadow-lg data-[state=open]:animate-slide rtl:[--sb-slide-from:2rem]',
+          'fixed inset-y-0 start-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-e border-border bg-surface p-4 text-fg shadow-lg data-[state=open]:animate-slide rtl:[--sb-slide-from:2rem]',
           className,
         )}
         {...props}

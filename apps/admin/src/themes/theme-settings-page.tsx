@@ -71,8 +71,8 @@ export function ThemesPage({
           domain === null ? null : (
             <Button variant="secondary" asChild>
               <a href={storefrontUrl(domain)} target="_blank" rel="noreferrer">
+                <ExternalLinkIcon aria-hidden />
                 {t('viewStore')}
-                <ExternalLinkIcon aria-hidden className="size-4" />
                 <span className="sr-only">{t('newTab')}</span>
               </a>
             </Button>
@@ -124,14 +124,14 @@ function CurrentTheme({
   return (
     <section
       aria-labelledby="current-theme"
-      className="grid gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6 md:p-6"
+      className="grid gap-4 surface-card p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6 md:p-6"
     >
       <ThemePicture theme={instance.theme} className="w-full self-start" />
       <div className="flex min-w-0 flex-col items-start gap-4">
         <div className="flex w-full items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-sm text-fg-muted">{t('current')}</p>
-            <h2 id="current-theme" className="text-lg font-semibold break-words">
+            <h2 id="current-theme" className="text-lg font-semibold tracking-tight break-words">
               {instance.name}
             </h2>
             <p className="text-sm text-fg-muted">{versionOf(instance)}</p>

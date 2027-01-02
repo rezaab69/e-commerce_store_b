@@ -90,10 +90,7 @@ function Guide({
   const done = ORDER.filter((step) => isDone(readiness, step)).length;
   const optional = new Set<Step>(readiness.suggestions.map(({ suggestion }) => suggestion));
   return (
-    <section
-      aria-labelledby="setup-guide"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
-    >
+    <section aria-labelledby="setup-guide" className="flex flex-col gap-4 surface-card p-4 md:p-6">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="setup-guide" className="text-base font-semibold">
@@ -243,7 +240,7 @@ function SampleData({
   return (
     <section
       aria-labelledby="sample-data"
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
+      className="flex flex-wrap items-center gap-3 surface-card p-4 md:p-6"
     >
       <div className="flex min-w-48 flex-1 flex-col gap-0.5">
         <h2 id="sample-data" className="text-base font-semibold">

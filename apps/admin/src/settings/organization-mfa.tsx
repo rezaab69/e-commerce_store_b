@@ -43,7 +43,7 @@ export function OrganizationMfa({
         <p className="text-sm">
           {t.rich('ownFirst', {
             link: (chunks) => (
-              <Link to="/account/security" className="font-semibold underline underline-offset-2">
+              <Link to="/account/security" className="text-link-inline">
                 {chunks}
               </Link>
             ),

@@ -5,7 +5,7 @@ import { type JSX, type ReactNode, useId, useState } from 'react';
 
 import { cn } from '../cn.ts';
 import { Button } from './button.tsx';
-import { Checkbox } from './checkbox.tsx';
+import { Checkbox, Radio } from './checkbox.tsx';
 import {
   Dialog,
   DialogContent,
@@ -161,10 +161,8 @@ export function ResourcePicker({
                       }}
                     />
                   ) : (
-                    <input
-                      type="radio"
+                    <Radio
                       name={nameId}
-                      className="size-4 accent-accent pointer-coarse:size-5"
                       checked={checked}
                       disabled={item.disabled}
                       onChange={(event) => {
@@ -176,7 +174,7 @@ export function ResourcePicker({
                     <li key={item.id}>
                       <label
                         className={cn(
-                          'flex cursor-pointer gap-3 rounded-md p-2 hover:bg-surface-sunken has-checked:bg-surface-sunken',
+                          'flex cursor-pointer gap-3 rounded-md p-2 transition-colors duration-(--sb-duration-fast) hover:bg-canvas has-checked:bg-accent-soft',
                           layout === 'grid' ? 'flex-col' : 'min-h-11 items-center',
                           item.disabled === true && 'cursor-not-allowed opacity-50',
                         )}

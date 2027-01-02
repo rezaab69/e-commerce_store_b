@@ -38,3 +38,18 @@ export function Checkbox({
     />
   );
 }
+
+/** A native radio button, in the same look. Its group is a `fieldset` with a `legend`. */
+export function Radio({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>): JSX.Element {
+  return (
+    <input
+      type="radio"
+      data-slot="radio"
+      className={cn(
+        'size-4 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-5',
+        className,
+      )}
+      {...props}
+    />
+  );
+}

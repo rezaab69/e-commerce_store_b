@@ -184,7 +184,7 @@ function DraftTable({ drafts }: { readonly drafts: readonly Draft[] }): JSX.Elem
               <Link
                 to="/stores/$storeId/orders/$orderId"
                 params={{ storeId: store.id, orderId: row.original.order.id }}
-                className="underline"
+                className="text-link-inline"
               >
                 <bdi>{row.original.order.name}</bdi>
               </Link>

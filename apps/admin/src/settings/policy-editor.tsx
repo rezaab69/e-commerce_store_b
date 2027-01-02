@@ -127,8 +127,8 @@ export function PolicyEditor({
                 target="_blank"
                 rel="noreferrer"
               >
+                <ExternalLinkIcon aria-hidden />
                 {t('viewPolicy')}
-                <ExternalLinkIcon aria-hidden className="size-4" />
                 <span className="sr-only">{t('newTab')}</span>
               </a>
             </Button>

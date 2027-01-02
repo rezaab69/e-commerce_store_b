@@ -66,7 +66,7 @@ function HomePage(): JSX.Element {
         <section
           aria-labelledby="home-store"
           aria-busy={details.isPending}
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6 max-xl:row-start-1"
+          className="flex flex-col gap-3 surface-card p-4 md:p-6 max-xl:row-start-1"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="home-store" className="min-w-0 text-base font-semibold break-words">
@@ -110,11 +110,7 @@ function LastDays(): JSX.Element | null {
         <h2 id="home-figures" className="text-base font-semibold">
           {t('title')}
         </h2>
-        <Link
-          to="/stores/$storeId/analytics"
-          params={{ storeId: store.id }}
-          className="font-medium text-accent hover:underline"
-        >
+        <Link to="/stores/$storeId/analytics" params={{ storeId: store.id }} className="text-link">
           {t('more')}
         </Link>
       </div>

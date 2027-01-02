@@ -35,10 +35,7 @@ export function PartnerSection({
   const [editing, setEditing] = useState(false);
   const headingId = useId();
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
-    >
+    <section aria-labelledby={headingId} className="flex flex-col gap-3 surface-card p-4 md:p-6">
       <h2 id={headingId} className="text-base font-semibold">
         {t('title')}
       </h2>
@@ -59,7 +56,7 @@ export function PartnerSection({
                   <Link
                     to="/stores/$storeId"
                     params={{ storeId: store.id }}
-                    className="underline underline-offset-2"
+                    className="text-link-inline"
                   >
                     {store.name}
                   </Link>
@@ -82,7 +79,7 @@ export function PartnerSection({
           <Link
             to="/stores/new"
             search={{ development: organizationId }}
-            className="text-sm font-semibold underline underline-offset-2"
+            className="text-sm text-link"
           >
             {t('newStore')}
           </Link>

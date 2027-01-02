@@ -78,7 +78,10 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
   // The bar over a visit of platform staff keeps the top of the screen (P7-WP4).
   const isVisit = (me.support ?? null) !== null;
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div
+      data-sidebar={store === null ? undefined : ''}
+      className="flex min-h-dvh flex-col bg-canvas"
+    >
       <a
         href="#main"
         className="sr-only rounded-md bg-surface-raised px-3 py-2 shadow-md focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50"
@@ -136,7 +139,7 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
         {store === null ? null : (
           <nav
             aria-label={t('mainNavigation')}
-            className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col border-e border-border px-3 py-4 md:flex"
+            className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col border-e border-border bg-surface px-3 py-4 md:flex"
           >
             <NavigationList store={store} />
           </nav>

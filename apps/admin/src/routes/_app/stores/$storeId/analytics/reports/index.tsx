@@ -26,7 +26,7 @@ function ReportsPage(): JSX.Element {
             {ANALYTICS_REPORTS.map((report) => (
               <li
                 key={report}
-                className="relative flex flex-col gap-1 rounded-lg border border-border bg-surface-raised shadow-sm p-4 hover:border-border-strong"
+                className="relative flex flex-col gap-1 surface-card p-4 hover:border-border-strong"
               >
                 <Link
                   to="/stores/$storeId/analytics/reports/$report"

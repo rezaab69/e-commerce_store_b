@@ -121,7 +121,9 @@ function NavigationSection({
         className={cn(
           ROW,
           isCurrent && 'text-fg',
-          isCurrent && !hasChildren && 'bg-surface-raised shadow-sm hover:bg-surface-raised',
+          isCurrent &&
+            !hasChildren &&
+            'bg-accent-soft text-on-accent-soft hover:bg-accent-soft hover:text-on-accent-soft',
         )}
       >
         <Link
@@ -136,9 +138,7 @@ function NavigationSection({
           {Icon === undefined ? null : (
             <Icon aria-hidden className={cn('size-4.5 shrink-0', isCurrent && 'text-accent')} />
           )}
-          <span className={cn('truncate font-medium', isCurrent && 'font-semibold')}>
-            {t(entry.label)}
-          </span>
+          <span className={'truncate font-medium'}>{t(entry.label)}</span>
           {entry.locked ? <Badge tone="accent">{t('upgrade')}</Badge> : null}
         </Link>
         {hasChildren ? (
@@ -175,7 +175,7 @@ function NavigationSection({
                   ROW,
                   'min-h-8 justify-between gap-2 ps-9.5 pe-2',
                   child.to === current &&
-                    'bg-surface-raised font-medium text-fg shadow-sm hover:bg-surface-raised',
+                    'bg-accent-soft font-medium text-on-accent-soft hover:bg-accent-soft hover:text-on-accent-soft',
                 )}
                 onClick={onNavigate}
               >

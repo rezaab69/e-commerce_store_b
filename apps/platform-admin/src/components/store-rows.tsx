@@ -6,7 +6,7 @@ import type { Answer } from '../api.ts';
 import { Moment, State } from './facts.tsx';
 import { Rows } from './rows.tsx';
 
-export const LINK = 'font-medium text-accent underline';
+export const LINK = 'text-link';
 
 export function StoreRows({
   stores,

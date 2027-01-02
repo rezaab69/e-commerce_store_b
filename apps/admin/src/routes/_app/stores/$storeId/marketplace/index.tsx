@@ -21,7 +21,7 @@ import { can } from '../../../../../shell/navigation.ts';
 import { useCurrentStore } from '../route.tsx';
 
 const PAGE_SIZE = 24;
-const LINK = 'text-sm font-semibold underline underline-offset-2';
+const LINK = 'text-sm text-link';
 
 /** Apps (API-009; P8.5.1): what the marketplace has for the store. */
 export const Route = createFileRoute('/_app/stores/$storeId/marketplace/')({
@@ -74,7 +74,7 @@ function MarketplacePage(): JSX.Element {
           </>
         }
       />
-      <search className="flex flex-wrap gap-3">
+      <search className="flex flex-wrap gap-2">
         <SearchBox
           label={t('search')}
           value={q ?? ''}
@@ -121,10 +121,7 @@ function MarketplacePage(): JSX.Element {
         <>
           <ul aria-label={t('title')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {apps.data.data.map((app) => (
-              <li
-                key={app.appId}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-surface-raised shadow-sm p-4 text-sm"
-              >
+              <li key={app.appId} className="flex flex-col gap-2 surface-card p-4 text-sm">
                 <h2 className="text-base font-semibold break-words">
                   <Link
                     to="/stores/$storeId/marketplace/$appId"

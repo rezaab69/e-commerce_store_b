@@ -199,10 +199,7 @@ function ReviewCard({ review }: { readonly review: Review }): JSX.Element {
   const heading = title === '' ? t('untitled', { name: authorName }) : title;
   const headingId = `review-${id}`;
   return (
-    <li
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-sm"
-    >
+    <li aria-labelledby={headingId} className="flex flex-col gap-3 surface-card p-4 text-sm md:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <span role="img" aria-label={t('stars', { rating })} className="flex text-fg">
           {RATINGS.toReversed().map((star) => (
@@ -238,7 +235,7 @@ function ReviewCard({ review }: { readonly review: Review }): JSX.Element {
             <Link
               to="/stores/$storeId/products/$productId"
               params={{ storeId: store.id, productId: product.id }}
-              className="underline"
+              className="text-link-inline"
             >
               {chunks}
             </Link>
@@ -247,7 +244,7 @@ function ReviewCard({ review }: { readonly review: Review }): JSX.Element {
             <Link
               to="/stores/$storeId/orders/$orderId"
               params={{ storeId: store.id, orderId: order.id }}
-              className="underline"
+              className="text-link-inline"
             >
               {chunks}
             </Link>

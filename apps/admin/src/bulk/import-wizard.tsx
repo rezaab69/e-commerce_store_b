@@ -188,7 +188,7 @@ export function ImportWizard({ store, kind, open, onOpenChange }: ImportWizardPr
                   accept=".csv,text/csv"
                   aria-describedby={helpId}
                   aria-invalid={showRefusal && (file === null || refusal !== null)}
-                  className="text-sm file:me-3 file:rounded-md file:border file:border-border file:bg-surface-raised file:px-3 file:py-1.5"
+                  className="text-sm file:me-3 file:h-9 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-border file:bg-surface-raised file:px-3.5 file:font-medium file:text-fg file:shadow-sm"
                   onChange={(event) => {
                     setFile(event.target.files?.[0] ?? null);
                     setShowRefusal(false);
@@ -198,7 +198,7 @@ export function ImportWizard({ store, kind, open, onOpenChange }: ImportWizardPr
                   {t('fileHelp', IMPORT_LIMITS)}{' '}
                   <button
                     type="button"
-                    className="text-accent underline"
+                    className="text-link-inline"
                     onClick={() => {
                       const template = templateOf(kind);
                       saveText(template.filename, template.text);
@@ -299,7 +299,7 @@ function Check({
           }
         />
         {data.errorReport === null ? null : (
-          <a className="text-sm text-accent underline" href={data.errorReport.url}>
+          <a className="text-sm text-link" href={data.errorReport.url}>
             {t('errorReport')}
           </a>
         )}
@@ -318,7 +318,7 @@ function Check({
             : t(data.issueCount === 0 ? 'wizard.checkedClean' : 'wizard.checkedNotes')}
         </p>
         {data.errorReport === null ? null : (
-          <a className="text-sm text-accent underline" href={data.errorReport.url}>
+          <a className="text-sm text-link" href={data.errorReport.url}>
             {t('errorReport')}
           </a>
         )}

@@ -50,14 +50,9 @@ export function Panel({
   readonly className?: string;
 }): JSX.Element {
   return (
-    <section
-      className={cn(
-        'flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-5',
-        className,
-      )}
-    >
+    <section className={cn('flex min-w-0 flex-col gap-4 surface-card p-4 md:p-6', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         <div className="flex flex-wrap gap-2">{actions}</div>
       </div>
       {children}

@@ -81,7 +81,7 @@ function ReviewSettingsPage(): JSX.Element {
                 <Link
                   to="/stores/$storeId/reviews"
                   params={{ storeId: store.id }}
-                  className="underline"
+                  className="text-link-inline"
                 >
                   {t('viewReviews')}
                 </Link>

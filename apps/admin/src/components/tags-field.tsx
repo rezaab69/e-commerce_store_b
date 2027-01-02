@@ -43,7 +43,7 @@ export function TagsField({
       {(control) => (
         <div
           className={cn(
-            'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-border-strong bg-surface-raised p-1 shadow-xs transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-fg-muted has-[input:focus-visible]:border-accent has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-accent/25 has-[input:disabled]:opacity-60 pointer-coarse:min-h-11',
+            'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-border-strong bg-surface p-1 transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-fg-muted has-[input:focus-visible]:border-accent has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-accent/25 has-[input:disabled]:opacity-60 pointer-coarse:min-h-11',
             control['aria-invalid'] && 'border-danger',
           )}
         >

@@ -232,6 +232,7 @@ function SenderForm({ settings }: { readonly settings: Settings }): JSX.Element 
         id={FORM_ID}
         form={form}
         describeError={describeError}
+        className="gap-6"
         onSubmit={(event) =>
           void form.handleSubmit((values) => {
             save.mutate(values);

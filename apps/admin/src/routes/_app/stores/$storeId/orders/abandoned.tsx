@@ -87,7 +87,7 @@ function Abandoned(): JSX.Element {
             <Link
               to="/stores/$storeId/settings/checkout"
               params={{ storeId: store.id }}
-              className="underline"
+              className="text-link-inline"
             >
               {chunks}
             </Link>

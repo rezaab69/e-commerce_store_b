@@ -144,7 +144,7 @@ function SettingsCard({
     <Link
       to={entry.to}
       params={{ storeId }}
-      className="flex h-full items-start gap-3.5 rounded-lg border border-border bg-surface-raised p-4 shadow-sm transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-border-strong hover:shadow-md"
+      className="flex h-full items-start gap-3.5 surface-card p-4 transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-border-strong hover:shadow-md"
     >
       {Icon === undefined ? null : (
         <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-fg-muted">

@@ -16,7 +16,7 @@ function ForgotPasswordPage(): JSX.Element {
       title={t('title')}
       description={t('description')}
       footer={
-        <Link to="/sign-in" className="text-accent underline">
+        <Link to="/sign-in" className="text-link-inline">
           {t('backToSignIn')}
         </Link>
       }

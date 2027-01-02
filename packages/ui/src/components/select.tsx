@@ -47,12 +47,12 @@ export function SelectContent({
         position={position}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden origin-(--radix-select-content-transform-origin) rounded-md border border-border bg-surface-raised text-fg shadow-md data-[state=open]:animate-pop',
+          'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden origin-(--radix-select-content-transform-origin) rounded-lg border border-border bg-surface-raised text-fg shadow-md data-[state=open]:animate-pop',
           className,
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport className="p-1.5">{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
@@ -67,7 +67,7 @@ export function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full cursor-default items-center rounded-sm py-1.5 ps-8 pe-3 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken',
+        'relative flex w-full cursor-default items-center rounded-sm py-1.5 ps-8 pe-3 data-[state=checked]:font-medium text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken',
         className,
       )}
       {...props}

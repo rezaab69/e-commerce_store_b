@@ -49,7 +49,7 @@ export function ActionDialog<In extends FieldValues, Out>(
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant={tone === 'danger' ? 'danger' : variant}>
+        <Button size="sm" variant={tone === 'danger' ? 'danger-outline' : variant}>
           {label}
         </Button>
       </DialogTrigger>

@@ -45,13 +45,13 @@ function PoliciesScreen(): JSX.Element {
           retry={() => void policies.refetch()}
         />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-surface-raised shadow-sm">
+        <ul className="surface-card divide-y divide-border overflow-hidden">
           {policies.data.data.map(({ type, isWritten, updatedAt }) => (
             <li key={type}>
               <Link
                 to="/stores/$storeId/settings/policies/$policyType"
                 params={{ storeId: store.id, policyType: type }}
-                className="flex items-center gap-3 p-4 hover:bg-surface-sunken"
+                className="flex items-center gap-3 px-4 py-3 transition-colors duration-(--sb-duration-fast) hover:bg-canvas md:px-6"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="font-semibold">{t(`types.${type}`)}</span>

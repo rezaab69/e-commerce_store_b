@@ -86,7 +86,7 @@ function Tracking({ of }: { readonly of: Order['fulfillments'][number] }): JSX.E
       {trackingCompany === '' ? null : <bdi>{trackingCompany}</bdi>}
       {trackingNumber === '' ? null : <bdi className="break-all">{trackingNumber}</bdi>}
       {trackingUrl === '' ? null : (
-        <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className="underline">
+        <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className="text-link">
           {t('follow')}
         </a>
       )}

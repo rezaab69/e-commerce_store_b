@@ -27,17 +27,13 @@ export function RecentOrders({
     <section
       aria-labelledby="home-orders"
       aria-busy={orders.isPending}
-      className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface-raised shadow-sm"
+      className="flex flex-col overflow-hidden surface-card"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 md:px-6 pt-4 pb-3">
         <h2 id="home-orders" className="text-base font-semibold">
           {t('title')}
         </h2>
-        <Link
-          to="/stores/$storeId/orders"
-          params={{ storeId: store.id }}
-          className="font-medium text-accent hover:underline"
-        >
+        <Link to="/stores/$storeId/orders" params={{ storeId: store.id }} className="text-link">
           {t('all')}
         </Link>
       </div>

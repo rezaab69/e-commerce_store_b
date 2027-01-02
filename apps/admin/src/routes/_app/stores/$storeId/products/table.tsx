@@ -1,5 +1,15 @@
 import { PRODUCT_STATUSES, PRODUCT_TEXT_MAX_LENGTH } from '@sb/contracts';
-import { Banner, Button, Input, LoadingState, Page, PageHeader, Skeleton, useToast } from '@sb/ui';
+import {
+  Banner,
+  Button,
+  Input,
+  LoadingState,
+  NativeSelect,
+  Page,
+  PageHeader,
+  Skeleton,
+  useToast,
+} from '@sb/ui';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -149,13 +159,17 @@ function EditTable(): JSX.Element {
           <Skeleton className="h-10 w-full" />
         </LoadingState>
       ) : loaded.length === 0 ? null : (
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="surface-card overflow-x-auto">
           <table className="w-full min-w-4xl text-sm">
             <caption className="sr-only">{t('title')}</caption>
-            <thead className="bg-surface-sunken text-start">
+            <thead className="bg-canvas text-start text-xs text-fg-muted">
               <tr>
                 {[...PRODUCT_FIELDS, ...VARIANT_FIELDS].map((field) => (
-                  <th key={field} scope="col" className="p-2 text-start font-medium">
+                  <th
+                    key={field}
+                    scope="col"
+                    className="h-10 px-3 text-start font-medium whitespace-nowrap"
+                  >
                     {t(`fields.${field}`)}
                   </th>
                 ))}
@@ -231,7 +245,7 @@ function ProductRows({
   };
   const variantCells = (variant: Product['variants'][number], of: string) =>
     VARIANT_FIELDS.map((field) => (
-      <td key={field} className="p-2 align-top">
+      <td key={field} className="px-3 py-2 align-top">
         {cell(variant.id, field, variantText(variant, field, conventions), of)}
       </td>
     ));
@@ -240,11 +254,11 @@ function ProductRows({
     <tbody className="border-t border-border">
       <tr>
         {PRODUCT_FIELDS.map((field) => (
-          <td key={field} className="p-2 align-top">
+          <td key={field} className="px-3 py-2 align-top">
             {field === 'status' ? (
-              <select
+              <NativeSelect
                 aria-label={t('cell', { field: t('fields.status'), of: product.title })}
-                className="h-9 rounded-md border border-border bg-surface px-2"
+                className="w-32"
                 value={typed[cellOf(product.id, field)] ?? product.status}
                 disabled={disabled}
                 onChange={(event) => {
@@ -256,7 +270,7 @@ function ProductRows({
                     {tStatuses(status)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             ) : (
               cell(product.id, field, productText(product, field), product.title)
             )}

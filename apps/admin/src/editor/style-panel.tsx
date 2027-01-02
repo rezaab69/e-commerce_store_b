@@ -201,7 +201,7 @@ export function StylePanel({
           <details
             key={group}
             open={group === 'layout' || group === 'spacing' || undefined}
-            className="rounded-lg border border-border bg-surface-raised shadow-sm"
+            className="surface-card"
           >
             <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">
               {t(`groups.${group}`)}

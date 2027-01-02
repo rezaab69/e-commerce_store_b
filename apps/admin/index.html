@@ -9,7 +9,11 @@
   <body>
     <div id="root">
       <!-- The outline of the shell until the app draws its own: src/shell/shell-skeleton.tsx. -->
-      <div aria-hidden="true" class="hidden min-h-dvh flex-col in-data-[boot=shell]:flex">
+      <div
+        aria-hidden="true"
+        data-sidebar
+        class="hidden min-h-dvh flex-col bg-canvas in-data-[boot=shell]:flex"
+      >
         <div
           class="flex min-h-14 items-center gap-2 border-b border-border bg-surface px-2 py-2 md:px-4"
         >
@@ -21,7 +25,7 @@
           <div class="size-8 rounded-full bg-border/70"></div>
         </div>
         <div class="flex flex-1">
-          <div class="hidden w-60 shrink-0 border-e border-border md:block"></div>
+          <div class="hidden w-60 shrink-0 border-e border-border bg-surface md:block"></div>
           <div class="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-8">
             <div class="h-8 w-48 rounded-md bg-border/70"></div>
             <div class="h-10 w-full rounded-md bg-border/70"></div>

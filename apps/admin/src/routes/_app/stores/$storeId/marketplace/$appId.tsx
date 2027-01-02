@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_app/stores/$storeId/marketplace/$appId')
   component: MarketplaceAppPage,
 });
 
-const LINK = 'underline underline-offset-2';
+const LINK = 'text-link-inline';
 
 function MarketplaceAppPage(): JSX.Element {
   const t = useTranslations('admin.marketplace');

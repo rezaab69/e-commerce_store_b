@@ -494,7 +494,7 @@ function StructureRow({
       <div
         ref={rowRef}
         className={cn(
-          'flex items-center rounded-md hover:bg-surface-sunken has-aria-[current=true]:bg-accent has-aria-[current=true]:text-on-accent',
+          'flex items-center rounded-md hover:bg-surface-sunken has-aria-[current=true]:bg-accent-soft has-aria-[current=true]:text-on-accent-soft',
           className,
         )}
       >
@@ -833,7 +833,7 @@ export const StructureTree = memo(function StructureTree({
           onClick={() => {
             onSelect(null);
           }}
-          className="w-full rounded-md px-2 py-2 text-start text-sm font-medium hover:bg-surface-sunken aria-[current=true]:bg-accent aria-[current=true]:text-on-accent pointer-coarse:min-h-11"
+          className="w-full rounded-md px-2 py-2 text-start text-sm font-medium hover:bg-surface-sunken aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft pointer-coarse:min-h-11"
         >
           {t('themeSettings')}
         </button>
